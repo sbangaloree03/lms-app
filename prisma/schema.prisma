@@ -1,0 +1,126 @@
+// Prisma schema: the database design of the LMS (PostgreSQL)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  password     String        // bcrypt hash, never the plain password
+  role         Role          @default(STUDENT)
+  createdAt    DateTime      @default(now())
+  courses      Course[]      // courses this user teaches (instructors)
+  enrollments  Enrollment[]
+  submissions  Submission[]
+  attempts     QuizAttempt[]
+  certificates Certificate[]
+}
+
+model Course {
+  id           String        @id @default(cuid())
+  title        String
+  description  String
+  instructorId String
+  instructor   User          @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  createdAt    DateTime      @default(now())
+  lectures     Lecture[]
+  assignments  Assignment[]
+  quizzes      Quiz[]
+  enrollments  Enrollment[]
+  certificates Certificate[]
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, courseId]) // a student can enrol in a course only once
+}
+
+model Lecture {
+  id        String   @id @default(cuid())
+  title     String
+  videoUrl  String   // YouTube / uploaded video link
+  fileUrl   String?  // optional uploaded notes (PDF etc.)
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Assignment {
+  id          String       @id @default(cuid())
+  title       String
+  description String
+  dueDate     DateTime
+  courseId    String
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+}
+
+model Submission {
+  id           String     @id @default(cuid())
+  fileUrl      String
+  grade        Int?       // marks out of 100, set by instructor
+  assignmentId String
+  studentId    String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  submittedAt  DateTime   @default(now())
+
+  @@unique([assignmentId, studentId])
+}
+
+model Quiz {
+  id        String        @id @default(cuid())
+  title     String
+  courseId  String
+  course    Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions Question[]
+  attempts  QuizAttempt[]
+}
+
+model Question {
+  id           String   @id @default(cuid())
+  text         String
+  options      String[] // 4 options
+  correctIndex Int      // index (0-3) of the right option
+  quizId       String
+  quiz         Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  score     Int
+  total     Int
+  quizId    String
+  studentId String
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Certificate {
+  id       String   @id @default(cuid())
+  userId   String
+  courseId String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  issuedAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+}

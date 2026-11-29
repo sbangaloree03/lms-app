@@ -1,0 +1,3 @@
+// Auth.js endpoints: /api/auth/signin, /api/auth/session, /api/auth/signout ...
+import { handlers } from "@/auth";
+export const { GET, POST } = handlers;
